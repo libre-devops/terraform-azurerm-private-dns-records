@@ -31,7 +31,7 @@ locals {
   rg_name      = "rg-${var.short}-${var.loc}-${terraform.workspace}-002"
   zone_name    = "corp.example.internal"
   reverse_cidr = "10.70.0.0/24"
-  reverse_zone = "70.10.in-addr.arpa"
+  reverse_zone = "0.70.10.in-addr.arpa"
 }
 
 module "tags" {
@@ -127,7 +127,7 @@ module "reverse_records" {
   tags                = module.tags.tags
 
   ptr_records = {
-    "4.0" = {
+    "4" = {
       records = ["app.${local.zone_name}"]
     }
   }
