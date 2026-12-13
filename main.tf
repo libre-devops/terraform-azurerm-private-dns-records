@@ -1,16 +1,17 @@
-# One zone per module call: the zone name and its resource group both parse from the zone id,
-# so callers pass one id and never repeat name/rg pairs (the pass-ids principle).
+# One zone per module call, passed by id (the pass-ids principle). azurerm 5 places each record by
+# the zone's id, in place of its name and resource group. The id is rebuilt from its parsed parts,
+# so a caller's id with other segment casing (resourcegroups, privatednszones) reaches the provider
+# in the form it reads back from Azure, as the parsed name and resource group did in 4.x.
 locals {
   parsed    = provider::azurerm::parse_resource_id(var.private_dns_zone_id)
-  rg_name   = local.parsed["resource_group_name"]
   zone_name = local.parsed["resource_name"]
+  zone_id   = "/subscriptions/${local.parsed["subscription_id"]}/resourceGroups/${local.parsed["resource_group_name"]}/providers/Microsoft.Network/privateDnsZones/${local.zone_name}"
 }
 
 resource "azurerm_private_dns_a_record" "this" {
   for_each = var.a_records
 
-  resource_group_name = local.rg_name
-  zone_name           = local.zone_name
+  private_dns_zone_id = local.zone_id
   tags                = var.tags
 
   name = each.key
@@ -22,8 +23,7 @@ resource "azurerm_private_dns_a_record" "this" {
 resource "azurerm_private_dns_aaaa_record" "this" {
   for_each = var.aaaa_records
 
-  resource_group_name = local.rg_name
-  zone_name           = local.zone_name
+  private_dns_zone_id = local.zone_id
   tags                = var.tags
 
   name = each.key
@@ -35,8 +35,7 @@ resource "azurerm_private_dns_aaaa_record" "this" {
 resource "azurerm_private_dns_cname_record" "this" {
   for_each = var.cname_records
 
-  resource_group_name = local.rg_name
-  zone_name           = local.zone_name
+  private_dns_zone_id = local.zone_id
   tags                = var.tags
 
   name = each.key
@@ -48,8 +47,7 @@ resource "azurerm_private_dns_cname_record" "this" {
 resource "azurerm_private_dns_mx_record" "this" {
   for_each = var.mx_records
 
-  resource_group_name = local.rg_name
-  zone_name           = local.zone_name
+  private_dns_zone_id = local.zone_id
   tags                = var.tags
 
   name = each.key
@@ -69,8 +67,7 @@ resource "azurerm_private_dns_mx_record" "this" {
 resource "azurerm_private_dns_ptr_record" "this" {
   for_each = var.ptr_records
 
-  resource_group_name = local.rg_name
-  zone_name           = local.zone_name
+  private_dns_zone_id = local.zone_id
   tags                = var.tags
 
   name = each.key
@@ -82,8 +79,7 @@ resource "azurerm_private_dns_ptr_record" "this" {
 resource "azurerm_private_dns_srv_record" "this" {
   for_each = var.srv_records
 
-  resource_group_name = local.rg_name
-  zone_name           = local.zone_name
+  private_dns_zone_id = local.zone_id
   tags                = var.tags
 
   name = each.key
@@ -105,8 +101,7 @@ resource "azurerm_private_dns_srv_record" "this" {
 resource "azurerm_private_dns_txt_record" "this" {
   for_each = var.txt_records
 
-  resource_group_name = local.rg_name
-  zone_name           = local.zone_name
+  private_dns_zone_id = local.zone_id
   tags                = var.tags
 
   name = each.key

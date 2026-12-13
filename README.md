@@ -30,9 +30,9 @@ Zones are infrastructure; records are content that accretes over the zone's life
 other stacks than the one that built the zone. This module is the attach pattern for that
 content, the same relationship subnet has to network and nsg-rules has to nsg:
 
-- **One zone per call, by id**: `private_dns_zone_id` follows the pass-ids principle, and the
-  zone name and resource group both parse from it, so callers never repeat name and group
-  pairs. Compose with the private-dns-zone module (greenfield) or any existing zone.
+- **One zone per call, by id**: `private_dns_zone_id` follows the pass-ids principle and places
+  every record, so callers never repeat name and group pairs. Compose with the private-dns-zone
+  module (greenfield) or any existing zone.
 - **All seven record types, typed**: A, AAAA, CNAME (single target, as DNS demands), MX
   (preference and exchange pairs, `@` apex), PTR, SRV (priority, weight, port, target), and
   TXT (multi-value). Record names are DNS labels, not convention names.
@@ -47,19 +47,37 @@ The examples are runnable: `minimal` is two A records in a fresh zone; `complete
 every forward type against one zone plus PTR records in a CIDR-derived reverse zone, the
 pairing the reverse-private-dns-zone overlay builds on.
 
+## Upgrading from 4.x
+
+This release needs azurerm `>= 5.0.0, < 6.0.0`. No input changes: a 4.x call works as it is.
+
+azurerm 5 removed `resource_group_name` and `zone_name` from every private DNS record resource in
+favour of `private_dns_zone_id`. The module already took the zone by id and parsed both from it, so
+it now passes each record the zone's id, rebuilt from its parsed parts so that an id with other
+segment casing still works. azurerm reads `private_dns_zone_id` back from each existing record's own
+id when it refreshes, so a plan after the upgrade should not replace the records.
+
+One difference: 4.x placed records in the provider's subscription, whatever subscription the zone id
+named, and azurerm 5 uses the subscription in the id. A zone in another subscription now works as
+its id says.
+
+azurerm 5 also registers no resource providers by default. Private DNS zones and their records need
+`Microsoft.Network`, so the calling stack's provider block should list it, for example
+`resource_providers_to_register = ["Microsoft.Network"]`, as the examples do.
+
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0, < 2.0.0 |
-| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 4.0.0, < 5.0.0 |
+| ---- | ------- |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.17.0, < 2.0.0 |
+| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 5.0.0, < 6.0.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | >= 4.0.0, < 5.0.0 |
+| ---- | ------- |
+| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | >= 5.0.0, < 6.0.0 |
 
 ## Modules
 
@@ -68,7 +86,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [azurerm_private_dns_a_record.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/private_dns_a_record) | resource |
 | [azurerm_private_dns_aaaa_record.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/private_dns_aaaa_record) | resource |
 | [azurerm_private_dns_cname_record.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/private_dns_cname_record) | resource |
@@ -80,12 +98,12 @@ No modules.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_a_records"></a> [a\_records](#input\_a\_records) | Map of A records keyed by record name (a DNS label, @ for the apex): IPv4 addresses with a ttl. | <pre>map(object({<br/>    ttl     = optional(number, 300)<br/>    records = list(string)<br/>  }))</pre> | `{}` | no |
 | <a name="input_aaaa_records"></a> [aaaa\_records](#input\_aaaa\_records) | Map of AAAA records keyed by record name: IPv6 addresses with a ttl. | <pre>map(object({<br/>    ttl     = optional(number, 300)<br/>    records = list(string)<br/>  }))</pre> | `{}` | no |
 | <a name="input_cname_records"></a> [cname\_records](#input\_cname\_records) | Map of CNAME records keyed by record name: a single canonical target each (DNS allows exactly one). | <pre>map(object({<br/>    ttl    = optional(number, 300)<br/>    record = string<br/>  }))</pre> | `{}` | no |
 | <a name="input_mx_records"></a> [mx\_records](#input\_mx\_records) | Map of MX records keyed by record name (@ is the usual apex): preference and exchange pairs. | <pre>map(object({<br/>    ttl = optional(number, 300)<br/><br/>    records = list(object({<br/>      preference = number<br/>      exchange   = string<br/>    }))<br/>  }))</pre> | `{}` | no |
-| <a name="input_private_dns_zone_id"></a> [private\_dns\_zone\_id](#input\_private\_dns\_zone\_id) | Id of the private DNS zone the records land in (one zone per module call, per the pass-ids principle); the zone name and resource group are parsed from it. For PTR records pass a reverse (in-addr.arpa / ip6.arpa) zone id. | `string` | n/a | yes |
+| <a name="input_private_dns_zone_id"></a> [private\_dns\_zone\_id](#input\_private\_dns\_zone\_id) | Id of the private DNS zone the records land in (one zone per module call, per the pass-ids principle); each record is placed by it, and the zone name is parsed from it. For PTR records pass a reverse (in-addr.arpa / ip6.arpa) zone id. | `string` | n/a | yes |
 | <a name="input_ptr_records"></a> [ptr\_records](#input\_ptr\_records) | Map of PTR records keyed by record name (the host octets within a reverse zone, for example 4.0): target FQDNs. Compose with a reverse in-addr.arpa zone. | <pre>map(object({<br/>    ttl     = optional(number, 300)<br/>    records = list(string)<br/>  }))</pre> | `{}` | no |
 | <a name="input_srv_records"></a> [srv\_records](#input\_srv\_records) | Map of SRV records keyed by record name (\_service.\_proto form): priority, weight, port, and target entries. | <pre>map(object({<br/>    ttl = optional(number, 300)<br/><br/>    records = list(object({<br/>      priority = number<br/>      weight   = number<br/>      port     = number<br/>      target   = string<br/>    }))<br/>  }))</pre> | `{}` | no |
 | <a name="input_tags"></a> [tags](#input\_tags) | Tags applied to all records. | `map(string)` | `{}` | no |
@@ -94,7 +112,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_a_record_fqdns"></a> [a\_record\_fqdns](#output\_a\_record\_fqdns) | Map of A record name to its FQDN. |
 | <a name="output_a_record_ids"></a> [a\_record\_ids](#output\_a\_record\_ids) | Map of A record name to its id. |
 | <a name="output_aaaa_record_fqdns"></a> [aaaa\_record\_fqdns](#output\_aaaa\_record\_fqdns) | Map of AAAA record name to its FQDN. |

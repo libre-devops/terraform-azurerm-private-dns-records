@@ -46,8 +46,8 @@ run "renders_all_forward_types" {
   }
 
   assert {
-    condition     = azurerm_private_dns_a_record.this["app"].zone_name == "corp.example.internal" && azurerm_private_dns_a_record.this["app"].resource_group_name == "rg-ldo-uks-tst-dns-01"
-    error_message = "The zone name and resource group should parse from the zone id."
+    condition     = output.zone_name == "corp.example.internal"
+    error_message = "The zone name should parse from the zone id."
   }
 
   assert {
@@ -75,7 +75,7 @@ run "renders_ptr_in_a_reverse_zone" {
   }
 
   assert {
-    condition     = azurerm_private_dns_ptr_record.this["4.0"].zone_name == "70.10.in-addr.arpa"
+    condition     = azurerm_private_dns_ptr_record.this["4.0"].private_dns_zone_id == "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-dns-01/providers/Microsoft.Network/privateDnsZones/70.10.in-addr.arpa"
     error_message = "The PTR record should land in the reverse zone."
   }
 }
@@ -128,4 +128,48 @@ run "rejects_an_out_of_range_srv_port" {
   }
 
   expect_failures = [var.srv_records]
+}
+
+# azurerm 5 places a record by its zone's id, where 4.x took the zone name and resource group. Every
+# record type must take the zone id the caller passed.
+run "records_take_the_zone_id" {
+  command = plan
+
+  variables {
+    ptr_records = {
+      "4.0" = { records = ["app.corp.example.internal"] }
+    }
+  }
+
+  expect_failures = [check.ptr_records_live_in_a_reverse_zone]
+
+  assert {
+    condition = alltrue([
+      for id in [
+        azurerm_private_dns_a_record.this["app"].private_dns_zone_id,
+        azurerm_private_dns_aaaa_record.this["app-v6"].private_dns_zone_id,
+        azurerm_private_dns_cname_record.this["www"].private_dns_zone_id,
+        azurerm_private_dns_mx_record.this["@"].private_dns_zone_id,
+        azurerm_private_dns_ptr_record.this["4.0"].private_dns_zone_id,
+        azurerm_private_dns_srv_record.this["_ldap._tcp"].private_dns_zone_id,
+        azurerm_private_dns_txt_record.this["@"].private_dns_zone_id,
+      ] : id == var.private_dns_zone_id
+    ])
+    error_message = "Every record type should take private_dns_zone_id."
+  }
+}
+
+# 4.x parsed the zone name and resource group out of the id, so an id with other segment casing
+# worked; it must still reach the provider in the form Azure returns.
+run "normalises_the_zone_id_casing" {
+  command = plan
+
+  variables {
+    private_dns_zone_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-ldo-uks-tst-dns-01/providers/microsoft.network/privatednszones/corp.example.internal"
+  }
+
+  assert {
+    condition     = azurerm_private_dns_a_record.this["app"].private_dns_zone_id == "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-dns-01/providers/Microsoft.Network/privateDnsZones/corp.example.internal"
+    error_message = "The zone id should be rebuilt in Azure's casing before it reaches the provider."
+  }
 }

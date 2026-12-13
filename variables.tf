@@ -54,7 +54,7 @@ variable "mx_records" {
 }
 
 variable "private_dns_zone_id" {
-  description = "Id of the private DNS zone the records land in (one zone per module call, per the pass-ids principle); the zone name and resource group are parsed from it. For PTR records pass a reverse (in-addr.arpa / ip6.arpa) zone id."
+  description = "Id of the private DNS zone the records land in (one zone per module call, per the pass-ids principle); each record is placed by it, and the zone name is parsed from it. For PTR records pass a reverse (in-addr.arpa / ip6.arpa) zone id."
   type        = string
 }
 
